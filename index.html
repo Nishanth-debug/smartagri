@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartAgri Scheduled Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#10b981',
+                        secondary: '#34d399',
+                        background: '#f9fafb',
+                        card: '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        body {font-family: 'Inter', sans-serif; background:#f9fafb;}
+        .styled-input, .styled-select {
+            padding:8px; border:1px solid #d1d5db; border-radius:8px; transition:all .15s;
+        }
+        .styled-input:focus, .styled-select:focus {
+            border-color:#10b981; box-shadow:0 0 0 3px rgba(16,185,129,.2); outline:none;
+        }
+    </style>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+</head>
+<body class="p-4 md:p-8">
+<div class="max-w-4xl mx-auto">
+    <header class="text-center mb-8">
+        <h1 class="text-4xl font-extrabold text-gray-800">SmartAgri Daily Schedule Monitor</h1>
+        <div class="flex justify-center gap-6 mt-2 text-sm flex-wrap">
+            <p class="text-primary" id="currentScheduleDisplay">Current Schedule: Loading...</p>
+            <p class="text-primary" id="currentLocationDisplay">Location: Not Set</p>
+        </div>
+    </header>
+
+    <!-- Schedule Setup -->
+    <div class="bg-card p-6 rounded-xl shadow-lg mb-8 border-t-4 border-primary">
+        <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center">
+            <svg class="w-6 h-6 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Set 3 Daily START Command Times
+        </h2>
+        <p class="text-gray-600 mb-6 text-sm">Set the three specific times when the Raspberry Pi should collect data.</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div>
+                <label for="timeInput1" class="block text-sm font-medium text-gray-700 mb-1">Cycle 1 (Morning)</label>
+                <div class="flex items-center">
+                    <input type="time" id="timeInput1" value="08:00" step="60" class="styled-input w-2/3">
+                    <select id="amPmSelect1" class="styled-input w-1/3"><option value="AM">AM</option><option value="PM">PM</option></select>
+                </div>
+            </div>
+            <div>
+                <label for="timeInput2" class="block text-sm font-medium text-gray-700 mb-1">Cycle 2 (Midday)</label>
+                <div class="flex items-center">
+                    <input type="time" id="timeInput2" value="12:00" step="60" class="styled-input w-2/3">
+                    <select id="amPmSelect2" class="styled-input w-1/3"><option value="AM">AM</option><option value="PM" selected>PM</option></select>
+                </div>
+            </div>
+            <div>
+                <label for="timeInput3" class="block text-sm font-medium text-gray-700 mb-1">Cycle 3 (Evening)</label>
+                <div class="flex items-center">
+                    <input type="time" id="timeInput3" value="04:00" step="60" class="styled-input w-2/3">
+                    <select id="amPmSelect3" class="styled-input w-1/3"><option value="AM">AM</option><option value="PM" selected>PM</option></select>
+                </div>
+            </div>
+        </div>
+        <button id="setScheduleBtn" class="w-full px-6 py-3 bg-primary text-white font-semibold rounded-lg shadow-md hover:bg-secondary transition duration-150 transform hover:scale-[1.01]">
+            Save 3-Time Schedule
+        </button>
+        <p class="mt-3 text-sm text-red-500 font-medium text-center">**Note: Restart Python script to apply new schedule.**</p>
+    </div>
+
+    <!-- Location Setup (Manual Only) -->
+    <div class="bg-card p-6 rounded-xl shadow-lg mb-8 border-t-4 border-primary">
+        <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center">
+            <svg class="w-6 h-6 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Set Farm Location
+        </h2>
+        <p class="text-gray-600 mb-6 text-sm">Select your farm's exact location.</p>
+
+        <!-- Manual Selector -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div>
+                <label for="countrySelect" class="block text-sm font-medium text-gray-700 mb-1">Country</label>
+                <select id="countrySelect" class="styled-select w-full">
+                    <option value="">-- Select Country --</option>
+                    <option value="India">India</option>
+                    <option value="USA">United States</option>
+                    <option value="Brazil">Brazil</option>
+                    <option value="Australia">Australia</option>
+                </select>
+            </div>
+            <div>
+                <label for="stateSelect" class="block text-sm font-medium text-gray-700 mb-1">State / Region</label>
+                <select id="stateSelect" class="styled-select w-full" disabled>
+                    <option value="">-- Select State --</option>
+                </select>
+            </div>
+            <div>
+                <label for="districtSelect" class="block text-sm font-medium text-gray-700 mb-1">District / City</label>
+                <select id="districtSelect" class="styled-select w-full" disabled>
+                    <option value="">-- Select District --</option>
+                </select>
+            </div>
+        </div>
+        <button id="setLocationBtn" class="w-full px-6 py-3 bg-primary text-white font-semibold rounded-lg shadow-md hover:bg-secondary transition duration-150 transform hover:scale-[1.01]">
+            Save Location
+        </button>
+    </div>
+
+    <!-- Latest Data -->
+    <h2 class="text-3xl font-bold text-gray-700 mb-6">Latest Sensor Data & Prediction</h2>
+    <div id="latest-prediction" class="bg-card p-6 rounded-xl shadow-lg transition duration-300 border-b-4 border-gray-400">
+        <p class="text-gray-500 text-center">Waiting for real-time data...</p>
+    </div>
+</div>
+
+<script>
+    // ---------- Firebase ----------
+    const firebaseConfig = {
+      apiKey: "AIzaSyC-20x-bhMtLNb23XRZLPOKFEL71Ci2obU",
+      authDomain: "smartagri-92f19.firebaseapp.com",
+      databaseURL: "https://smartagri-92f19-default-rtdb.firebaseio.com",
+      projectId: "smartagri-92f19",
+      storageBucket: "smartagri-92f19.firebasestorage.app",
+      messagingSenderId: "85637195945",
+      appId: "1:85637195945:web:c6716177c61e71554321b8"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    // ---------- Utility ----------
+    function formatTime12h(timeValue, amPmValue) {
+        let [hour, minute] = timeValue.split(':');
+        let hour12 = parseInt(hour, 10);
+        if (hour12 === 0) hour12 = 12;
+        else if (hour12 > 12) hour12 -= 12;
+        return `${hour12}:${minute} ${amPmValue}`;
+    }
+
+    // ---------- Location Data ----------
+    const locationData = {
+        India: {
+            "Maharashtra": ["Pune", "Mumbai", "Nagpur", "Nashik", "Aurangabad", "Solapur", "Kolhapur", "Sangli"],
+            "Karnataka": ["Bengaluru", "Mysuru", "Hubli", "Belagavi", "Mangaluru"],
+            "Tamil Nadu": ["Chennai", "Coimbatore", "Madurai", "Tiruchirappalli"],
+            "Gujarat": ["Ahmedabad", "Surat", "Vadodara", "Rajkot"],
+            "Rajasthan": ["Jaipur", "Jodhpur", "Udaipur", "Kota"],
+            "Punjab": ["Amritsar", "Ludhiana", "Jalandhar", "Patiala"]
+        },
+        USA: {
+            "California": ["Los Angeles", "San Francisco", "San Diego", "Sacramento"],
+            "Texas": ["Houston", "Dallas", "Austin", "San Antonio"],
+            "Florida": ["Miami", "Orlando", "Tampa", "Jacksonville"]
+        },
+        Brazil: {
+            "São Paulo": ["São Paulo", "Campinas", "Santos"],
+            "Minas Gerais": ["Belo Horizonte", "Uberlândia"]
+        },
+        Australia: {
+            "New South Wales": ["Sydney", "Newcastle"],
+            "Victoria": ["Melbourne", "Geelong"]
+        }
+    };
+
+    // ---------- DOM Elements ----------
+    const countrySelect = document.getElementById('countrySelect');
+    const stateSelect = document.getElementById('stateSelect');
+    const districtSelect = document.getElementById('districtSelect');
+    const setLocationBtn = document.getElementById('setLocationBtn');
+    const currentLocationDisplay = document.getElementById('currentLocationDisplay');
+
+    // ---------- Manual Location ----------
+    countrySelect.addEventListener('change', () => {
+        const country = countrySelect.value;
+        stateSelect.innerHTML = '<option value="">-- Select State --</option>';
+        districtSelect.innerHTML = '<option value="">-- Select District --</option>';
+        stateSelect.disabled = !country;
+        districtSelect.disabled = true;
+
+        if (country && locationData[country]) {
+            Object.keys(locationData[country]).forEach(state => {
+                const opt = document.createElement('option');
+                opt.value = state;
+                opt.textContent = state;
+                stateSelect.appendChild(opt);
+            });
+        }
+    });
+
+    stateSelect.addEventListener('change', () => {
+        const country = countrySelect.value;
+        const state = stateSelect.value;
+        districtSelect.innerHTML = '<option value="">-- Select District --</option>';
+        districtSelect.disabled = !state;
+
+        if (country && state && locationData[country][state]) {
+            locationData[country][state].forEach(district => {
+                const opt = document.createElement('option');
+                opt.value = district;
+                opt.textContent = district;
+                districtSelect.appendChild(opt);
+            });
+        }
+    });
+
+    setLocationBtn.addEventListener('click', () => {
+        const country = countrySelect.value;
+        const state = stateSelect.value;
+        const district = districtSelect.value;
+
+        if (!country || !state || !district) {
+            setLocationBtn.textContent = "Select all fields!";
+            setTimeout(() => setLocationBtn.textContent = "Save Location", 3000);
+            return;
+        }
+
+        const location = { country, state, district, source: "manual" };
+        database.ref('config/location').set(location)
+            .then(() => {
+                setLocationBtn.textContent = "Saved!";
+                setLocationBtn.classList.replace('bg-primary', 'bg-green-700');
+                setTimeout(() => {
+                    setLocationBtn.textContent = "Save Location";
+                    setLocationBtn.classList.replace('bg-green-700', 'bg-primary');
+                }, 3000);
+            });
+    });
+
+    // Load current location
+    database.ref('config/location').on('value', (snapshot) => {
+        const loc = snapshot.val();
+        if (loc && loc.district) {
+            currentLocationDisplay.textContent = `Location: ${loc.district}, ${loc.state}, ${loc.country}`;
+            countrySelect.value = loc.country;
+            triggerChange(countrySelect);
+            setTimeout(() => {
+                stateSelect.value = loc.state;
+                triggerChange(stateSelect);
+                setTimeout(() => districtSelect.value = loc.district, 100);
+            }, 100);
+        } else {
+            currentLocationDisplay.textContent = "Location: Not Set";
+        }
+    });
+
+    function triggerChange(el) {
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // ---------- Display Latest Prediction ----------
+    function displayLatestPrediction(snapshot) {
+        const data = snapshot.val();
+        const container = document.getElementById('latest-prediction');
+        container.className = 'bg-card p-6 rounded-xl shadow-lg transition duration-300 border-b-4 ';
+
+        if (!data) {
+            container.innerHTML = '<p class="text-gray-500 text-center">No data in /predictions.</p>';
+            container.classList.add('border-gray-400');
+            return;
+        }
+
+        let latest = null;
+        const keys = Object.keys(data.unified_run || data);
+        if (keys.length && keys[0].startsWith('-')) {
+            const lastKey = keys[keys.length - 1];
+            latest = data.unified_run ? data.unified_run[lastKey] : data[lastKey];
+        } else {
+            latest = data.unified_run || data;
+        }
+        if (!latest) {
+            container.innerHTML = '<p class="text-gray-500 text-center">Could not locate latest entry.</p>';
+            container.classList.add('border-gray-400');
+            return;
+        }
+
+        const moisture = latest.moisture_unified_avg_pct != null ? Number(latest.moisture_unified_avg_pct).toFixed(1) + '%' : '--';
+        const temp = latest.temp_sensor_avg_c != null ? Number(latest.temp_sensor_avg_c).toFixed(1) + ' degrees Celsius' : '--';
+        const humidity = latest.hum_sensor_avg_pct != null ? Number(latest.hum_sensor_avg_pct).toFixed(1) + '%' : '--';
+        const water = latest.predicted_water_ml != null ? Number(latest.predicted_water_ml).toFixed(0) + ' mL' : '--';
+        const recommendation = latest.recommendation || 'No recommendation';
+        const timestamp = latest.timestamp_str || 'N/A';
+        const runType = latest.run_type || '-';
+        const status = latest.status || '-';
+
+        let border = 'border-gray-400';
+        if (latest.predicted_water_ml != null) {
+            const waterNum = Number(latest.predicted_water_ml);
+            border = 'border-green-500';
+            if (waterNum > 100) border = 'border-red-500';
+            else if (waterNum > 50) border = 'border-yellow-500';
+        }
+        container.classList.add(border);
+
+        container.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="space-y-3">
+                    <p class="text-sm font-semibold text-gray-500 uppercase">Current Readings</p>
+                    <p class="text-xl"><strong class="text-indigo-600">${moisture}</strong> Soil Moisture</p>
+                    <p class="text-xl"><strong class="text-blue-600">${temp}</strong> Temperature</p>
+                    <p class="text-xl"><strong class="text-teal-600">${humidity}</strong> Air Humidity</p>
+                    <p class="text-sm font-semibold text-gray-500 uppercase mt-4">Run Info</p>
+                    <p class="text-sm"><strong>Type:</strong> ${runType}</p>
+                    <p class="text-sm"><strong>Status:</strong> ${status}</p>
+                </div>
+                <div class="space-y-3 md:border-l md:pl-4">
+                    <p class="text-sm font-semibold text-gray-500 uppercase">Water Prediction</p>
+                    <p class="text-3xl font-extrabold text-gray-900">${water}</p>
+                    <p class="text-lg font-medium text-gray-700">Water Needed</p>
+                    <p class="text-sm font-semibold text-gray-500 uppercase mt-4">Recommendation</p>
+                    <p class="text-sm text-gray-700 italic">${recommendation}</p>
+                </div>
+            </div>
+            <p class="text-xs text-gray-500 mt-4 text-right">Last Updated: ${timestamp}</p>
+        `;
+    }
+
+    // ---------- Schedule ----------
+    function displayCurrentSchedule(snapshot) {
+        const arr = snapshot.val();
+        const el = document.getElementById('currentScheduleDisplay');
+        if (Array.isArray(arr) && arr.length === 3) {
+            const html = arr.map(t => `<span class="font-bold text-gray-800">${t}</span>`).join(' | ');
+            el.innerHTML = `Current Schedule: ${html}`;
+        } else {
+            el.textContent = 'Current Schedule: Not Set (save below)';
+        }
+    }
+
+    function setSchedule() {
+        const t1 = document.getElementById('timeInput1').value, a1 = document.getElementById('amPmSelect1').value,
+              t2 = document.getElementById('timeInput2').value, a2 = document.getElementById('amPmSelect2').value,
+              t3 = document.getElementById('timeInput3').value, a3 = document.getElementById('amPmSelect3').value;
+        if (!t1 || !t2 || !t3) {
+            const btn = document.getElementById('setScheduleBtn');
+            btn.textContent = "Missing: Please set all 3 times!";
+            setTimeout(() => btn.textContent = "Save 3-Time Schedule", 3000);
+            return;
+        }
+        const schedule = [formatTime12h(t1,a1), formatTime12h(t2,a2), formatTime12h(t3,a3)];
+        database.ref('config/schedule').set(schedule)
+            .then(() => {
+                const btn = document.getElementById('setScheduleBtn');
+                btn.textContent = "Saved! (restart script)";
+                btn.classList.replace('bg-primary','bg-green-700');
+                setTimeout(() => { btn.textContent = "Save 3-Time Schedule"; btn.classList.replace('bg-green-700','bg-primary'); },4000);
+            });
+    }
+
+    // ---------- Init ----------
+    document.addEventListener('DOMContentLoaded', () => {
+        database.ref('predictions/unified_run').limitToLast(1).on('value', displayLatestPrediction);
+        database.ref('config/schedule').on('value', displayCurrentSchedule);
+        document.getElementById('setScheduleBtn').addEventListener('click', setSchedule);
+    });
+</script>
+</body>
+</html>
