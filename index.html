@@ -1,130 +1,140 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SmartAgri Scheduled Dashboard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: '#10b981',
-                        secondary: '#34d399',
-                        background: '#f9fafb',
-                        card: '#ffffff',
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
-        body {font-family: 'Inter', sans-serif; background:#f9fafb;}
-        .styled-input, .styled-select {
-            padding:8px; border:1px solid #d1d5db; border-radius:8px; transition:all .15s;
-        }
-        .styled-input:focus, .styled-select:focus {
-            border-color:#10b981; box-shadow:0 0 0 3px rgba(16,185,129,.2); outline:none;
-        }
-    </style>
-    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartAgri Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { colors: { primary:'#10b981', secondary:'#34d399', background:'#f9fafb', card:'#ffffff' } } }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+    body{font-family:'Inter',sans-serif;background:#f9fafb;}
+    .styled-input,.styled-select{padding:8px;border:1px solid #d1d5db;border-radius:8px;transition:all .15s;}
+    .styled-input:focus,.styled-select:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.2);outline:none;}
+    #wave{display:none;height:45px;gap:6px;align-items:flex-end;justify-content:center;}
+    .wave-bar{width:6px;background:#10b981;border-radius:4px;animation:wave 1s infinite ease-in-out;}
+    .wave-bar:nth-child(1){height:12px;animation-delay:0s;}
+    .wave-bar:nth-child(2){height:18px;animation-delay:.1s;}
+    .wave-bar:nth-child(3){height:25px;animation-delay:.2s;}
+    .wave-bar:nth-child(4){height:18px;animation-delay:.3s;}
+    .wave-bar:nth-child(5){height:12px;animation-delay:.4s;}
+    @keyframes wave{0%,100%{height:10px}50%{height:35px}}
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
 </head>
 <body class="p-4 md:p-8">
-<div class="max-w-4xl mx-auto">
+  <!-- Mic warning -->
+  <div id="micWarning" class="bg-yellow-100 border-l-4 border-yellow-500 p-4 mb-6 rounded-r-lg hidden">
+    <p class="text-sm font-medium text-yellow-800">
+      Microphone blocked? Open via <code class="bg-yellow-200 px-1 rounded">http://localhost:8000</code> or allow microphone in browser settings.
+    </p>
+  </div>
+  <div class="max-w-4xl mx-auto">
+    <!-- Header -->
     <header class="text-center mb-8">
-        <h1 class="text-4xl font-extrabold text-gray-800">SmartAgri Daily Schedule Monitor</h1>
-        <div class="flex justify-center gap-6 mt-2 text-sm flex-wrap">
-            <p class="text-primary" id="currentScheduleDisplay">Current Schedule: Loading...</p>
-            <p class="text-primary" id="currentLocationDisplay">Location: Not Set</p>
-        </div>
+      <h1 class="text-4xl font-extrabold text-gray-800">SmartAgri Daily Schedule Monitor</h1>
+      <div class="flex justify-center gap-6 mt-2 text-sm flex-wrap">
+        <p class="text-primary" id="currentScheduleDisplay">Current Schedule: Loading...</p>
+        <p class="text-primary" id="currentLocationDisplay">Location: Not Set</p>
+      </div>
     </header>
 
-    <!-- Schedule Setup -->
+    <!-- Schedule -->
     <div class="bg-card p-6 rounded-xl shadow-lg mb-8 border-t-4 border-primary">
-        <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center">
-            <svg class="w-6 h-6 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            Set 3 Daily START Command Times
-        </h2>
-        <p class="text-gray-600 mb-6 text-sm">Set the three specific times when the Raspberry Pi should collect data.</p>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-            <div>
-                <label for="timeInput1" class="block text-sm font-medium text-gray-700 mb-1">Cycle 1 (Morning)</label>
-                <div class="flex items-center">
-                    <input type="time" id="timeInput1" value="08:00" step="60" class="styled-input w-2/3">
-                    <select id="amPmSelect1" class="styled-input w-1/3"><option value="AM">AM</option><option value="PM">PM</option></select>
-                </div>
-            </div>
-            <div>
-                <label for="timeInput2" class="block text-sm font-medium text-gray-700 mb-1">Cycle 2 (Midday)</label>
-                <div class="flex items-center">
-                    <input type="time" id="timeInput2" value="12:00" step="60" class="styled-input w-2/3">
-                    <select id="amPmSelect2" class="styled-input w-1/3"><option value="AM">AM</option><option value="PM" selected>PM</option></select>
-                </div>
-            </div>
-            <div>
-                <label for="timeInput3" class="block text-sm font-medium text-gray-700 mb-1">Cycle 3 (Evening)</label>
-                <div class="flex items-center">
-                    <input type="time" id="timeInput3" value="04:00" step="60" class="styled-input w-2/3">
-                    <select id="amPmSelect3" class="styled-input w-1/3"><option value="AM">AM</option><option value="PM" selected>PM</option></select>
-                </div>
-            </div>
-        </div>
-        <button id="setScheduleBtn" class="w-full px-6 py-3 bg-primary text-white font-semibold rounded-lg shadow-md hover:bg-secondary transition duration-150 transform hover:scale-[1.01]">
-            Save 3-Time Schedule
-        </button>
-        <p class="mt-3 text-sm text-red-500 font-medium text-center">**Note: Restart Python script to apply new schedule.**</p>
+      <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center">
+        <svg class="w-6 h-6 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        Set 3 Daily START Times
+      </h2>
+      <p class="text-gray-600 mb-6 text-sm">Raspberry Pi collects data at these times.</p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div><label class="block text-sm font-medium">Cycle 1</label><div class="flex">
+          <input type="time" id="timeInput1" value="08:00" class="styled-input w-2/3"/>
+          <select id="amPmSelect1" class="styled-input w-1/3"><option>AM</option><option>PM</option></select>
+        </div></div>
+        <div><label class="block text-sm font-medium">Cycle 2</label><div class="flex">
+          <input type="time" id="timeInput2" value="12:00" class="styled-input w-2/3"/>
+          <select id="amPmSelect2" class="styled-input w-1/3"><option>AM</option><option selected>PM</option></select>
+        </div></div>
+        <div><label class="block text-sm font-medium">Cycle 3</label><div class="flex">
+          <input type="time" id="timeInput3" value="04:00" class="styled-input w-2/3"/>
+          <select id="amPmSelect3" class="styled-input w-1/3"><option>AM</option><option selected>PM</option></select>
+        </div></div>
+      </div>
+      <button id="setScheduleBtn" class="w-full py-3 bg-primary text-white font-semibold rounded-lg shadow-md hover:bg-secondary">
+        Save 3-Time Schedule
+      </button>
+      <p class="mt-3 text-center text-red-500 text-sm">Restart Python script to apply.</p>
     </div>
 
-    <!-- Location Setup (Manual Only) -->
+    <!-- Location -->
     <div class="bg-card p-6 rounded-xl shadow-lg mb-8 border-t-4 border-primary">
-        <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center">
-            <svg class="w-6 h-6 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            Set Farm Location
-        </h2>
-        <p class="text-gray-600 mb-6 text-sm">Select your farm's exact location.</p>
-
-        <!-- Manual Selector -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-            <div>
-                <label for="countrySelect" class="block text-sm font-medium text-gray-700 mb-1">Country</label>
-                <select id="countrySelect" class="styled-select w-full">
-                    <option value="">-- Select Country --</option>
-                    <option value="India">India</option>
-                    <option value="USA">United States</option>
-                    <option value="Brazil">Brazil</option>
-                    <option value="Australia">Australia</option>
-                </select>
-            </div>
-            <div>
-                <label for="stateSelect" class="block text-sm font-medium text-gray-700 mb-1">State / Region</label>
-                <select id="stateSelect" class="styled-select w-full" disabled>
-                    <option value="">-- Select State --</option>
-                </select>
-            </div>
-            <div>
-                <label for="districtSelect" class="block text-sm font-medium text-gray-700 mb-1">District / City</label>
-                <select id="districtSelect" class="styled-select w-full" disabled>
-                    <option value="">-- Select District --</option>
-                </select>
-            </div>
+      <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center">
+        <svg class="w-6 h-6 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        Set Farm Location
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div><label class="block text-sm font-medium">Country</label>
+          <select id="countrySelect" class="styled-select w-full">
+            <option value="">-- Select --</option>
+            <option>India</option><option>USA</option><option>Brazil</option><option>Australia</option>
+          </select>
         </div>
-        <button id="setLocationBtn" class="w-full px-6 py-3 bg-primary text-white font-semibold rounded-lg shadow-md hover:bg-secondary transition duration-150 transform hover:scale-[1.01]">
-            Save Location
+        <div><label class="block text-sm font-medium">State</label>
+          <select id="stateSelect" disabled class="styled-select w-full"><option>-- Select --</option></select>
+        </div>
+        <div><label class="block text-sm font-medium">District</label>
+          <select id="districtSelect" disabled class="styled-select w-full"><option>-- Select --</option></select>
+        </div>
+      </div>
+      <button id="setLocationBtn" class="w-full py-3 bg-primary text-white rounded-lg shadow-md hover:bg-secondary">
+        Save Location
+      </button>
+    </div>
+
+    <!-- Voice Assistant -->
+    <div class="bg-card p-6 rounded-xl shadow-lg mb-8 border-t-4 border-primary">
+      <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center">
+        <svg class="w-6 h-6 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-7a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+        </svg>
+        SmartAgri Voice Assistant
+      </h2>
+      <p class="text-gray-600 mb-4 text-sm">
+        Say <strong>"Hey Smart Agri"</strong> or press button and ask anything!
+      </p>
+      <div class="flex flex-col items-center">
+        <div id="wave" class="flex">
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+        </div>
+        <button id="startVoiceBtn" class="mt-3 px-6 py-3 bg-primary text-white rounded-lg shadow-md hover:bg-secondary">
+          Start Voice Assistant
         </button>
+        <p id="voiceStatus" class="mt-3 text-gray-500 text-sm">Status: Idle</p>
+        <p id="voiceTranscript" class="text-gray-700 text-sm">Transcript: ...</p>
+        <div id="assistantReply" class="mt-3 text-sm text-gray-700 hidden"></div>
+      </div>
     </div>
 
-    <!-- Latest Data -->
-    <h2 class="text-3xl font-bold text-gray-700 mb-6">Latest Sensor Data & Prediction</h2>
-    <div id="latest-prediction" class="bg-card p-6 rounded-xl shadow-lg transition duration-300 border-b-4 border-gray-400">
-        <p class="text-gray-500 text-center">Waiting for real-time data...</p>
+    <!-- Latest Data & Predictions -->
+    <h2 class="text-3xl font-bold text-gray-700 mb-6">Latest Sensor Data & Smart Predictions</h2>
+    <div id="latest-prediction" class="bg-card p-8 rounded-xl shadow-lg transition duration-300 border-b-4 border-gray-400">
+      <p class="text-center text-gray-500">Waiting for real-time data from Raspberry Pi...</p>
     </div>
-</div>
+  </div>
 
-<script>
-    // ---------- Firebase ----------
+  <script>
+    // ==================== Firebase ====================
     const firebaseConfig = {
       apiKey: "AIzaSyC-20x-bhMtLNb23XRZLPOKFEL71Ci2obU",
       authDomain: "smartagri-92f19.firebaseapp.com",
@@ -135,232 +145,286 @@
       appId: "1:85637195945:web:c6716177c61e71554321b8"
     };
     firebase.initializeApp(firebaseConfig);
-    const database = firebase.database();
+    const db = firebase.database();
 
-    // ---------- Utility ----------
-    function formatTime12h(timeValue, amPmValue) {
-        let [hour, minute] = timeValue.split(':');
-        let hour12 = parseInt(hour, 10);
-        if (hour12 === 0) hour12 = 12;
-        else if (hour12 > 12) hour12 -= 12;
-        return `${hour12}:${minute} ${amPmValue}`;
+    // ==================== Utils ====================
+    function formatTime12h(time, ampm){
+      let [h,m]=time.split(':'); h=parseInt(h, 10);
+      if(h===0) h=12; else if(h>12) h-=12;
+      return h + ":" + m + " " + ampm;
     }
 
-    // ---------- Location Data ----------
+    // ==================== Location ====================
     const locationData = {
-        India: {
-            "Maharashtra": ["Pune", "Mumbai", "Nagpur", "Nashik", "Aurangabad", "Solapur", "Kolhapur", "Sangli"],
-            "Karnataka": ["Bengaluru", "Mysuru", "Hubli", "Belagavi", "Mangaluru"],
-            "Tamil Nadu": ["Chennai", "Coimbatore", "Madurai", "Tiruchirappalli"],
-            "Gujarat": ["Ahmedabad", "Surat", "Vadodara", "Rajkot"],
-            "Rajasthan": ["Jaipur", "Jodhpur", "Udaipur", "Kota"],
-            "Punjab": ["Amritsar", "Ludhiana", "Jalandhar", "Patiala"]
-        },
-        USA: {
-            "California": ["Los Angeles", "San Francisco", "San Diego", "Sacramento"],
-            "Texas": ["Houston", "Dallas", "Austin", "San Antonio"],
-            "Florida": ["Miami", "Orlando", "Tampa", "Jacksonville"]
-        },
-        Brazil: {
-            "São Paulo": ["São Paulo", "Campinas", "Santos"],
-            "Minas Gerais": ["Belo Horizonte", "Uberlândia"]
-        },
-        Australia: {
-            "New South Wales": ["Sydney", "Newcastle"],
-            "Victoria": ["Melbourne", "Geelong"]
-        }
+      India:{Karnataka:["Bengaluru","Mysuru","Mangaluru"],Maharashtra:["Pune","Mumbai"]},
+      USA:{Texas:["Houston","Dallas"]},
+      Brazil:{"São Paulo":["São Paulo","Campinas"]},
+      Australia:{Victoria:["Melbourne","Geelong"]}
     };
-
-    // ---------- DOM Elements ----------
-    const countrySelect = document.getElementById('countrySelect');
-    const stateSelect = document.getElementById('stateSelect');
-    const districtSelect = document.getElementById('districtSelect');
-    const setLocationBtn = document.getElementById('setLocationBtn');
-    const currentLocationDisplay = document.getElementById('currentLocationDisplay');
-
-    // ---------- Manual Location ----------
-    countrySelect.addEventListener('change', () => {
-        const country = countrySelect.value;
-        stateSelect.innerHTML = '<option value="">-- Select State --</option>';
-        districtSelect.innerHTML = '<option value="">-- Select District --</option>';
-        stateSelect.disabled = !country;
-        districtSelect.disabled = true;
-
-        if (country && locationData[country]) {
-            Object.keys(locationData[country]).forEach(state => {
-                const opt = document.createElement('option');
-                opt.value = state;
-                opt.textContent = state;
-                stateSelect.appendChild(opt);
-            });
-        }
+    const countrySelect=document.getElementById('countrySelect');
+    const stateSelect=document.getElementById('stateSelect');
+    const districtSelect=document.getElementById('districtSelect');
+    const setLocationBtn=document.getElementById('setLocationBtn');
+    countrySelect.onchange=()=>{
+      const c=countrySelect.value;
+      stateSelect.innerHTML='<option>-- Select --</option>'; districtSelect.innerHTML='<option>-- Select --</option>';
+      stateSelect.disabled=true; districtSelect.disabled=true;
+      if(c && locationData[c]){
+        stateSelect.disabled=false;
+        Object.keys(locationData[c]).forEach(s=>{
+          const o=document.createElement('option');
+          o.value=s; o.textContent=s;
+          stateSelect.appendChild(o);
+        });
+      }
+    };
+    stateSelect.onchange=()=>{
+      const c=countrySelect.value,s=stateSelect.value;
+      districtSelect.innerHTML='<option>-- Select --</option>'; districtSelect.disabled=true;
+      if(c && s && locationData[c][s]){
+        districtSelect.disabled=false;
+        locationData[c][s].forEach(d=>{
+          const o=document.createElement('option');
+          o.value=d; o.textContent=d;
+          districtSelect.appendChild(o);
+        });
+      }
+    };
+    setLocationBtn.onclick=()=>{
+      const c=countrySelect.value,s=stateSelect.value,d=districtSelect.value;
+      if(!c||!s||!d) return;
+      db.ref('config/location').set({country:c,state:s,district:d});
+      speak('Location saved.');
+    };
+    db.ref('config/location').on('value',s=>{
+      const l=s.val();
+      if(l) document.getElementById('currentLocationDisplay').textContent='Location: ' + l.district + ', ' + l.state + ', ' + l.country;
     });
 
-    stateSelect.addEventListener('change', () => {
-        const country = countrySelect.value;
-        const state = stateSelect.value;
-        districtSelect.innerHTML = '<option value="">-- Select District --</option>';
-        districtSelect.disabled = !state;
+    // ==================== RICH LATEST DATA CARD (FULLY UPGRADED) ====================
+    let latestData = {};
+    function displayLatestPrediction(snap){
+      const container = document.getElementById('latest-prediction');
+      container.className = 'bg-card p-8 rounded-xl shadow-lg transition duration-300 border-b-4 ';
+      const data = snap.val();
+      if(!data){ container.innerHTML='<p class="text-gray-500 text-center">No data yet</p>'; container.classList.add('border-gray-400'); return; }
 
-        if (country && state && locationData[country][state]) {
-            locationData[country][state].forEach(district => {
-                const opt = document.createElement('option');
-                opt.value = district;
-                opt.textContent = district;
-                districtSelect.appendChild(opt);
-            });
-        }
-    });
+      let latest = null;
+      const keys = Object.keys(data.unified_run || data);
+      if(keys.length && keys[0].startsWith('-')){
+        latest = data.unified_run ? data.unified_run[keys[keys.length-1]] : data[keys[keys.length-1]];
+      } else {
+        latest = data.unified_run || data;
+      }
+      if(!latest){ container.innerHTML='<p class="text-gray-500 text-center">No latest entry</p>'; container.classList.add('border-gray-400'); return; }
 
-    setLocationBtn.addEventListener('click', () => {
-        const country = countrySelect.value;
-        const state = stateSelect.value;
-        const district = districtSelect.value;
+      latestData = latest;
 
-        if (!country || !state || !district) {
-            setLocationBtn.textContent = "Select all fields!";
-            setTimeout(() => setLocationBtn.textContent = "Save Location", 3000);
-            return;
-        }
+      const m = latest.moisture_unified_avg_pct != null ? Number(latest.moisture_unified_avg_pct).toFixed(1) + '%' : '--';
+      const t = latest.temp_sensor_avg_c != null ? Number(latest.temp_sensor_avg_c).toFixed(1) + '°C' : '--';
+      const h = latest.hum_sensor_avg_pct != null ? Number(latest.hum_sensor_avg_pct).toFixed(1) + '%' : '--';
+      const ph = latest.ph_avg != null ? Number(latest.ph_avg).toFixed(2) : '--';
+      const water = latest.predicted_water_ml != null ? Number(latest.predicted_water_ml).toFixed(0) + ' mL' : '--';
+      const rec = latest.recommendation || 'No recommendation';
+      const fert = latest.fertilizer_advice || 'No fertilizer advice';
+      const crops = latest.suggested_crops && latest.suggested_crops.length ? latest.suggested_crops.join(', ') : 'None suggested';
+      const weather = latest.weather_forecast || {};
+      const ts = latest.timestamp_str || 'N/A';
+      const runType = latest.run_type || 'Manual';
 
-        const location = { country, state, district, source: "manual" };
-        database.ref('config/location').set(location)
-            .then(() => {
-                setLocationBtn.textContent = "Saved!";
-                setLocationBtn.classList.replace('bg-primary', 'bg-green-700');
-                setTimeout(() => {
-                    setLocationBtn.textContent = "Save Location";
-                    setLocationBtn.classList.replace('bg-green-700', 'bg-primary');
-                }, 3000);
-            });
-    });
+      // Dynamic border color based on water need
+      let border = 'border-gray-400';
+      if(latest.predicted_water_ml != null){
+        const wn = Number(latest.predicted_water_ml);
+        border = wn > 200 ? 'border-red-500' : wn > 100 ? 'border-yellow-500' : 'border-green-500';
+      }
+      container.classList.add(border);
 
-    // Load current location
-    database.ref('config/location').on('value', (snapshot) => {
-        const loc = snapshot.val();
-        if (loc && loc.district) {
-            currentLocationDisplay.textContent = `Location: ${loc.district}, ${loc.state}, ${loc.country}`;
-            countrySelect.value = loc.country;
-            triggerChange(countrySelect);
-            setTimeout(() => {
-                stateSelect.value = loc.state;
-                triggerChange(stateSelect);
-                setTimeout(() => districtSelect.value = loc.district, 100);
-            }, 100);
-        } else {
-            currentLocationDisplay.textContent = "Location: Not Set";
-        }
-    });
-
-    function triggerChange(el) {
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
-    // ---------- Display Latest Prediction ----------
-    function displayLatestPrediction(snapshot) {
-        const data = snapshot.val();
-        const container = document.getElementById('latest-prediction');
-        container.className = 'bg-card p-6 rounded-xl shadow-lg transition duration-300 border-b-4 ';
-
-        if (!data) {
-            container.innerHTML = '<p class="text-gray-500 text-center">No data in /predictions.</p>';
-            container.classList.add('border-gray-400');
-            return;
-        }
-
-        let latest = null;
-        const keys = Object.keys(data.unified_run || data);
-        if (keys.length && keys[0].startsWith('-')) {
-            const lastKey = keys[keys.length - 1];
-            latest = data.unified_run ? data.unified_run[lastKey] : data[lastKey];
-        } else {
-            latest = data.unified_run || data;
-        }
-        if (!latest) {
-            container.innerHTML = '<p class="text-gray-500 text-center">Could not locate latest entry.</p>';
-            container.classList.add('border-gray-400');
-            return;
-        }
-
-        const moisture = latest.moisture_unified_avg_pct != null ? Number(latest.moisture_unified_avg_pct).toFixed(1) + '%' : '--';
-        const temp = latest.temp_sensor_avg_c != null ? Number(latest.temp_sensor_avg_c).toFixed(1) + ' degrees Celsius' : '--';
-        const humidity = latest.hum_sensor_avg_pct != null ? Number(latest.hum_sensor_avg_pct).toFixed(1) + '%' : '--';
-        const water = latest.predicted_water_ml != null ? Number(latest.predicted_water_ml).toFixed(0) + ' mL' : '--';
-        const recommendation = latest.recommendation || 'No recommendation';
-        const timestamp = latest.timestamp_str || 'N/A';
-        const runType = latest.run_type || '-';
-        const status = latest.status || '-';
-
-        let border = 'border-gray-400';
-        if (latest.predicted_water_ml != null) {
-            const waterNum = Number(latest.predicted_water_ml);
-            border = 'border-green-500';
-            if (waterNum > 100) border = 'border-red-500';
-            else if (waterNum > 50) border = 'border-yellow-500';
-        }
-        container.classList.add(border);
-
-        container.innerHTML = `
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="space-y-3">
-                    <p class="text-sm font-semibold text-gray-500 uppercase">Current Readings</p>
-                    <p class="text-xl"><strong class="text-indigo-600">${moisture}</strong> Soil Moisture</p>
-                    <p class="text-xl"><strong class="text-blue-600">${temp}</strong> Temperature</p>
-                    <p class="text-xl"><strong class="text-teal-600">${humidity}</strong> Air Humidity</p>
-                    <p class="text-sm font-semibold text-gray-500 uppercase mt-4">Run Info</p>
-                    <p class="text-sm"><strong>Type:</strong> ${runType}</p>
-                    <p class="text-sm"><strong>Status:</strong> ${status}</p>
-                </div>
-                <div class="space-y-3 md:border-l md:pl-4">
-                    <p class="text-sm font-semibold text-gray-500 uppercase">Water Prediction</p>
-                    <p class="text-3xl font-extrabold text-gray-900">${water}</p>
-                    <p class="text-lg font-medium text-gray-700">Water Needed</p>
-                    <p class="text-sm font-semibold text-gray-500 uppercase mt-4">Recommendation</p>
-                    <p class="text-sm text-gray-700 italic">${recommendation}</p>
-                </div>
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <!-- Left: Sensor Readings -->
+          <div class="space-y-5">
+            <h3 class="text-lg font-bold text-gray-700 border-b pb-2">Sensor Readings</h3>
+            <div class="space-y-3 text-lg">
+              <p><span class="font-semibold text-indigo-600">${m}</span> Soil Moisture</p>
+              <p><span class="font-semibold text-blue-600">${t}</span> Temperature</p>
+              <p><span class="font-semibold text-teal-600">${h}</span> Air Humidity</p>
+              <p><span class="font-semibold text-purple-600">${ph}</span> Soil pH</p>
             </div>
-            <p class="text-xs text-gray-500 mt-4 text-right">Last Updated: ${timestamp}</p>
-        `;
-    }
+          </div>
 
-    // ---------- Schedule ----------
-    function displayCurrentSchedule(snapshot) {
-        const arr = snapshot.val();
-        const el = document.getElementById('currentScheduleDisplay');
-        if (Array.isArray(arr) && arr.length === 3) {
-            const html = arr.map(t => `<span class="font-bold text-gray-800">${t}</span>`).join(' | ');
-            el.innerHTML = `Current Schedule: ${html}`;
-        } else {
-            el.textContent = 'Current Schedule: Not Set (save below)';
-        }
-    }
+          <!-- Center: Predictions & Weather -->
+          <div class="space-y-5">
+            <h3 class="text-lg font-bold text-gray-700 border-b pb-2">Smart Predictions</h3>
+            <div class="space-y-4">
+              <div>
+                <p class="text-4xl font-extrabold text-gray-900">${water}</p>
+                <p class="text-lg text-gray-700">Water Needed Today</p>
+              </div>
+              <div class="text-sm bg-blue-50 p-4 rounded-lg">
+                <p class="font-medium">Weather in ${weather.place || 'your area'}:</p>
+                <p>${weather.temp_c || '--'}°C • ${weather.humidity_pct || '--'}% Humidity • ${weather.rain_prob_pct || '--'}% Rain Chance</p>
+              </div>
+            </div>
+          </div>
 
-    function setSchedule() {
-        const t1 = document.getElementById('timeInput1').value, a1 = document.getElementById('amPmSelect1').value,
-              t2 = document.getElementById('timeInput2').value, a2 = document.getElementById('amPmSelect2').value,
-              t3 = document.getElementById('timeInput3').value, a3 = document.getElementById('amPmSelect3').value;
-        if (!t1 || !t2 || !t3) {
-            const btn = document.getElementById('setScheduleBtn');
-            btn.textContent = "Missing: Please set all 3 times!";
-            setTimeout(() => btn.textContent = "Save 3-Time Schedule", 3000);
-            return;
-        }
-        const schedule = [formatTime12h(t1,a1), formatTime12h(t2,a2), formatTime12h(t3,a3)];
-        database.ref('config/schedule').set(schedule)
-            .then(() => {
-                const btn = document.getElementById('setScheduleBtn');
-                btn.textContent = "Saved! (restart script)";
-                btn.classList.replace('bg-primary','bg-green-700');
-                setTimeout(() => { btn.textContent = "Save 3-Time Schedule"; btn.classList.replace('bg-green-700','bg-primary'); },4000);
-            });
-    }
+          <!-- Right: Advice -->
+          <div class="space-y-5">
+            <h3 class="text-lg font-bold text-gray-700 border-b pb-2">AI Advice</h3>
+            <div class="space-y-4 text-sm">
+              <div>
+                <p class="font-medium text-gray-600">Recommendation</p>
+                <p class="italic text-gray-800">${rec}</p>
+              </div>
+              <div>
+                <p class="font-medium text-gray-600">Fertilizer Advice</p>
+                <p class="text-green-700 font-medium">${fert}</p>
+              </div>
+              <div>
+                <p class="font-medium text-gray-600">Best Crops Now</p>
+                <p class="text-orange-700 font-medium">${crops}</p>
+              </div>
+            </div>
+          </div>
+        </div>
 
-    // ---------- Init ----------
-    document.addEventListener('DOMContentLoaded', () => {
-        database.ref('predictions/unified_run').limitToLast(1).on('value', displayLatestPrediction);
-        database.ref('config/schedule').on('value', displayCurrentSchedule);
-        document.getElementById('setScheduleBtn').addEventListener('click', setSchedule);
+        <div class="mt-8 pt-6 border-t text-right text-xs text-gray-500">
+          <p>Last Updated: <span class="font-medium">${ts}</span> • ${runType}</p>
+        </div>
+      `;
+    }
+    db.ref('predictions/unified_run').limitToLast(1).on('value', displayLatestPrediction);
+
+    // ==================== Schedule ====================
+    function setSchedule(){
+      const t1=formatTime12h(document.getElementById('timeInput1').value,document.getElementById('amPmSelect1').value);
+      const t2=formatTime12h(document.getElementById('timeInput2').value,document.getElementById('amPmSelect2').value);
+      const t3=formatTime12h(document.getElementById('timeInput3').value,document.getElementById('amPmSelect3').value);
+      db.ref('config/schedule').set([t1,t2,t3]);
+      speak('Schedule saved.');
+    }
+    document.getElementById('setScheduleBtn').onclick=setSchedule;
+    db.ref('config/schedule').on('value',s=>{
+      const arr=s.val();
+      const el=document.getElementById('currentScheduleDisplay');
+      if(arr && arr.length===3){
+        el.innerHTML='Current Schedule: '+arr.map(t=>'<span class="font-bold text-gray-800">'+t+'</span>').join(' | ');
+      }else{
+        el.textContent='Current Schedule: Not Set';
+      }
     });
-</script>
+
+    // ==================== Voice Assistant (Unchanged) ====================
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    const startVoiceBtn = document.getElementById('startVoiceBtn');
+    const voiceStatus = document.getElementById('voiceStatus');
+    const voiceTranscript = document.getElementById('voiceTranscript');
+    const assistantReplyEl = document.getElementById('assistantReply');
+    const wave = document.getElementById('wave');
+    const micWarning = document.getElementById('micWarning');
+    const WAKE_WORD = 'hey smart agri';
+
+    function showWave(on){ wave.style.display = on ? 'flex' : 'none'; }
+    function showStatus(text){ if(voiceStatus) voiceStatus.textContent = text; }
+    function setTranscript(text){ if(voiceTranscript) voiceTranscript.textContent = 'Transcript: ' + text; }
+    function showReply(text){
+      if(!assistantReplyEl) return;
+      assistantReplyEl.classList.remove('hidden');
+      assistantReplyEl.textContent = text;
+    }
+    function speak(text){
+      if(!text) return;
+      try {
+        speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.95;
+        speechSynthesis.speak(u);
+      } catch(e){ console.log('TTS error', e); }
+    }
+    function playBeep(freq=800){
+      try{
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = freq;
+        osc.connect(gain); gain.connect(ctx.destination);
+        gain.gain.setValueAtTime(0.07, ctx.currentTime);
+        osc.start(); setTimeout(() => osc.stop(), 120);
+      }catch(e){}
+    }
+
+    function handleLocalCommand(raw){
+      if(!raw) return;
+      let txt = raw.toLowerCase().trim();
+      if(txt.startsWith(WAKE_WORD)) txt = txt.replace(WAKE_WORD, '').trim();
+
+      if(/(pump|motor|irrigation).*(on|start|activate)/i.test(txt)){
+        db.ref('controls/pump').set('on');
+        const r = 'Pump turned on.'; showReply(r); speak(r); return;
+      }
+      if(/(pump|motor|irrigation).*(off|stop|deactivate)/i.test(txt)){
+        db.ref('controls/pump').set('off');
+        const r = 'Pump turned off.'; showReply(r); speak(r); return;
+      }
+
+      // Use latestData from display function
+      if(txt.includes('moisture') || txt.includes('soil moisture')){
+        const v = latestData.moisture_unified_avg_pct != null ? Number(latestData.moisture_unified_avg_pct).toFixed(1) + ' percent' : 'not available';
+        const r = 'Current soil moisture is ' + v + '.'; showReply(r); speak(r); return;
+      }
+      if(txt.includes('temperature') || txt.includes('temp')){
+        const v = latestData.temp_sensor_avg_c != null ? Number(latestData.temp_sensor_avg_c).toFixed(1) + ' degrees Celsius' : 'not available';
+        const r = 'Current temperature is ' + v + '.'; showReply(r); speak(r); return;
+      }
+      if(txt.includes('humidity') || txt.includes('humid')){
+        const v = latestData.hum_sensor_avg_pct != null ? Number(latestData.hum_sensor_avg_pct).toFixed(1) + ' percent' : 'not available';
+        const r = 'Current air humidity is ' + v + '.'; showReply(r); speak(r); return;
+      }
+      if(txt.includes('ph') || txt.includes('soil ph')){
+        const v = latestData.ph_avg != null ? Number(latestData.ph_avg).toFixed(2) : 'not available';
+        const r = 'Current soil pH is ' + v + '.'; showReply(r); speak(r); return;
+      }
+      if(txt.includes('water needed') || txt.includes('how much water')){
+        const v = latestData.predicted_water_ml != null ? Number(latestData.predicted_water_ml).toFixed(0) + ' milliliters' : 'not available';
+        const r = 'Predicted water needed is ' + v + '.'; showReply(r); speak(r); return;
+      }
+      if(txt.includes('recommend') || txt.includes('advice')){
+        const rec = latestData.recommendation || 'No recommendation yet.';
+        const r = 'Recommendation: ' + rec; showReply(r); speak(r); return;
+      }
+      if(txt.includes('fertilizer')){
+        const f = latestData.fertilizer_advice || 'No advice available.';
+        const r = 'Fertilizer advice: ' + f; showReply(r); speak(r); return;
+      }
+      if(txt.includes('crop') && txt.includes('suggest')){
+        const c = latestData.suggested_crops && latestData.suggested_crops.length ? latestData.suggested_crops.join(', ') : 'None suggested';
+        const r = 'Best crops for your soil: ' + c; showReply(r); speak(r); return;
+      }
+
+      const help = "Ask about moisture, temperature, pH, water needed, pump control, fertilizer, or crops.";
+      showReply(help); speak(help);
+    }
+
+    function startOneShotRecognition(){
+      if(!SpeechRec){ showStatus('Speech Recognition not supported.'); micWarning.classList.remove('hidden'); return; }
+      const r = new SpeechRec();
+      r.continuous = false; r.interimResults = false; r.lang = 'en-IN';
+      r.onstart = () => { showStatus('Listening...'); showWave(true); playBeep(700); };
+      r.onerror = () => { showStatus('Error'); showWave(false); };
+      r.onend = () => { showWave(false); if(!voiceStatus.textContent.includes('Processing')) showStatus('Idle'); };
+      r.onresult = (ev) => {
+        const text = ev.results[0][0].transcript;
+        setTranscript(text); showStatus('Processing...');
+        handleLocalCommand(text);
+        setTimeout(() => showStatus('Idle'), 1500);
+      };
+      try { r.start(); } catch(e) { console.warn(e); }
+    }
+
+    startVoiceBtn.addEventListener('click', startOneShotRecognition);
+    if(location.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(location.hostname)){
+      micWarning.classList.remove('hidden');
+    }
+  </script>
 </body>
 </html>
